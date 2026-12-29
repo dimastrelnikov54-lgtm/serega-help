@@ -43,7 +43,7 @@ public class Features {
                     && (tntFuse < 0 || tnt.getFuse() < tntFuse)) tntFuse = tnt.getFuse();
         }
 
-        if (Config.on(Config.MAP)) WorldMap.MINI.update(mc, 1, 12);
+        if (Config.on(Config.MAP)) WorldMap.MINI.update(mc, 1, 18);
         Castle.tick(mc);
     }
 
@@ -80,15 +80,10 @@ public class Features {
         int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
 
         WorldMarks.draw(g, mc, partial);
-        int textY = 6;
-        boolean map = Config.on(Config.MAP);
-        if (map) textY = WorldMap.drawMini(g, mc, partial);
+        if (Config.on(Config.MAP)) WorldMap.drawMini(g, mc, partial);
         if (Config.on(Config.HUD)) {
-            if (!map) {
-                Ui.chip(g, "XYZ " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ(), 4, textY, Ui.TEXT);
-                textY += 18;
-            }
-            Ui.chip(g, "Zippersoft  |  FPS " + mc.getFps(), 4, textY, Ui.DIM);
+            String info = "FPS " + mc.getFps() + "  |  XYZ " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ();
+            Ui.chip(g, info, (w - Ui.width(info) - 12) / 2, 4, Ui.TEXT);
         }
         Castle.draw(g, w);
         if (Config.on(Config.CALC)) {

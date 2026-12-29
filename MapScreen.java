@@ -8,8 +8,12 @@ import org.lwjgl.glfw.GLFW;
 /** Большая карта с метками: название, цвет, удаление. */
 public class MapScreen extends ZScreen {
     private static int step = 1;
-    private String name = "", coords = "", error = "";
-    private boolean typingCoords;
+    /** 0 - название, 1..3 - X Y Z */
+    private final String[] fields = {"", "", "", ""};
+    private static final String[] HINTS = {"Название метки", "X", "Y", "Z"};
+    private String error = "";
+    private int focus;
+    private boolean fresh = true, filled;
     private int color;
 
     public MapScreen() {
@@ -28,31 +32,26 @@ public class MapScreen extends ZScreen {
         if (minecraft.level != null) WorldMap.BIG.update(minecraft, step, WorldMap.BIG.ready ? 24 : WorldMap.BIG.size);
     }
 
-    private void field(GuiGraphics g, String value, String hint, boolean focused, int x, int y, Runnable focus) {
-        Ui.panel(g, x, y, 196, 20, 8, focused ? 0xE0285CAA : Ui.CARD);
-        Ui.text(g, value.isEmpty() && !focused ? hint : value + (focused ? "_" : ""), x + 8, y + 6,
+    private void field(GuiGraphics g, int i, int x, int y, int w) {
+        boolean focused = focus == i;
+        Ui.panel(g, x, y, w, 20, 8, focused ? 0xE0285CAA : Ui.CARD);
+        String value = fields[i];
+        Ui.text(g, value.isEmpty() && !focused ? HINTS[i] : value + (focused ? "_" : ""), x + 6, y + 6,
                 value.isEmpty() && !focused ? Ui.DIM : Ui.TEXT);
-        click(x, y, 196, 20, focus);
+        click(x, y, w, 20, () -> { focus = i; fresh = true; });
     }
 
-    /** "100 -200" это X Z, "100 64 -200" это X Y Z; пусто - где стоишь. */
+    /** X и Z обязательны, Y можно оставить пустым. */
     private void addPoint() {
-        error = "";
-        if (coords.isBlank()) {
-            Waypoints.add(minecraft, name, color);
-        } else {
-            var found = java.util.regex.Pattern.compile("-?\\d+(\\.\\d+)?").matcher(coords);
-            var numbers = new java.util.ArrayList<Integer>();
-            while (found.find()) numbers.add((int) Math.floor(Double.parseDouble(found.group())));
-            if (numbers.size() == 2) Waypoints.add(minecraft, name, color, numbers.get(0), null, numbers.get(1));
-            else if (numbers.size() == 3) Waypoints.add(minecraft, name, color, numbers.get(0), numbers.get(1), numbers.get(2));
-            else {
-                error = Config.t("Нужно: X Z или X Y Z", "Use: X Z or X Y Z");
-                return;
-            }
+        try {
+            int px = Integer.parseInt(fields[1].trim()), pz = Integer.parseInt(fields[3].trim());
+            Integer py = fields[2].isBlank() ? null : Integer.valueOf(fields[2].trim());
+            Waypoints.add(minecraft, fields[0], color, px, py, pz);
+            fields[0] = "";
+            error = "";
+        } catch (NumberFormatException e) {
+            error = Config.t("Впиши числа в X и Z", "Enter numbers in X and Z");
         }
-        name = "";
-        coords = "";
     }
 
     @Override
@@ -64,9 +63,15 @@ public class MapScreen extends ZScreen {
         Ui.text(g, error, x + 5, y + 224, 0xFFFF6666);
 
         Ui.panel(g, x + 208, y, 212, 240, 12, Ui.PANEL);
-        field(g, name, Config.t("Название метки", "Waypoint name"), !typingCoords, x + 216, y + 8, () -> typingCoords = false);
-        field(g, coords, Config.t("Коорды: X Y Z или X Z", "Coords: X Y Z or X Z"), typingCoords, x + 216, y + 32,
-                () -> typingCoords = true);
+        if (!filled) {
+            // как в Xaero: сразу подставлено место, где стоишь
+            filled = true;
+            fields[1] = "" + minecraft.player.getBlockX();
+            fields[2] = "" + minecraft.player.getBlockY();
+            fields[3] = "" + minecraft.player.getBlockZ();
+        }
+        field(g, 0, x + 216, y + 8, 196);
+        for (int i = 1; i < 4; i++) field(g, i, x + 216 + (i - 1) * 66, y + 32, 64);
         for (int i = 0; i < Waypoints.COLORS.length; i++) {
             int index = i, cx = x + 216 + i * 20;
             if (i == color) Ui.round(g, cx - 2, y + 56, 18, 18, 9, Ui.TEXT);
@@ -91,8 +96,27 @@ public class MapScreen extends ZScreen {
     }
 
     private void type(String text) {
-        if (typingCoords) coords = (coords + text).substring(0, Math.min(40, coords.length() + text.length()));
-        else name = (name + text).substring(0, Math.min(14, name.length() + text.length()));
+        if (focus == 0) {
+            String value = fields[0] + text;
+            fields[0] = value.substring(0, Math.min(14, value.length()));
+            return;
+        }
+        String add = text.replaceAll("[^0-9-]", "");
+        if (add.isEmpty()) return;
+        String value = (fresh ? "" : fields[focus]) + add;
+        fields[focus] = value.substring(0, Math.min(9, value.length()));
+        fresh = false;
+    }
+
+    /** Вставка "100 64 -200" или "100 -200" раскладывается по полям. */
+    private void paste(String text) {
+        var found = java.util.regex.Pattern.compile("-?\\d+(\\.\\d+)?").matcher(text);
+        var n = new java.util.ArrayList<String>();
+        while (found.find()) n.add("" + (int) Math.floor(Double.parseDouble(found.group())));
+        if (focus == 0 || n.size() < 2) { type(text.replace('\n', ' ')); return; }
+        fields[1] = n.get(0);
+        fields[2] = n.size() > 2 ? n.get(1) : "";
+        fields[3] = n.get(n.size() > 2 ? 2 : 1);
     }
 
     @Override
@@ -103,15 +127,12 @@ public class MapScreen extends ZScreen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (event.isPaste()) {
-            type(minecraft.keyboardHandler.getClipboard().replace('\n', ' '));
-            return true;
-        }
-        if (event.key() == GLFW.GLFW_KEY_TAB) { typingCoords = !typingCoords; return true; }
+        if (event.isPaste()) { paste(minecraft.keyboardHandler.getClipboard()); return true; }
+        if (event.key() == GLFW.GLFW_KEY_TAB) { focus = (focus + 1) % 4; fresh = true; return true; }
         if (event.key() == GLFW.GLFW_KEY_ENTER) { addPoint(); return true; }
         if (event.key() == GLFW.GLFW_KEY_BACKSPACE) {
-            if (typingCoords && !coords.isEmpty()) coords = coords.substring(0, coords.length() - 1);
-            else if (!typingCoords && !name.isEmpty()) name = name.substring(0, name.length() - 1);
+            if (!fields[focus].isEmpty()) fields[focus] = fields[focus].substring(0, fields[focus].length() - 1);
+            fresh = false;
             return true;
         }
         return super.keyPressed(event);
