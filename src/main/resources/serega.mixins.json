@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.serega.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["AvatarRendererMixin", "MinecraftMixin", "GuiMixin", "FireMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
