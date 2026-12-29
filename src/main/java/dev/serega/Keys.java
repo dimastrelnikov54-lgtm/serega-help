@@ -8,14 +8,16 @@ import org.lwjgl.glfw.GLFW;
 
 /** Клавиши меняются в Настройки → Управление (раздел "Разное"). */
 public class Keys implements ClientModInitializer {
-    public static KeyMapping menu, bigMap, addPoint, showPoints;
+    public static KeyMapping menu, bigMap, addPoint, showPoints, calc, shulker;
 
     @Override
     public void onInitializeClient() {
-        menu = register("Серега: меню", GLFW.GLFW_KEY_RIGHT_SHIFT);
-        bigMap = register("Серега: большая карта", GLFW.GLFW_KEY_M);
-        addPoint = register("Серега: поставить метку", GLFW.GLFW_KEY_B);
-        showPoints = register("Серега: показать/скрыть метки", GLFW.GLFW_KEY_N);
+        shulker = register("Zippersoft: таймер шалкера", GLFW.GLFW_KEY_J);
+        calc = register("Zippersoft: калькулятор", GLFW.GLFW_KEY_K);
+        menu = register("Zippersoft: меню", GLFW.GLFW_KEY_RIGHT_SHIFT);
+        bigMap = register("Zippersoft: большая карта", GLFW.GLFW_KEY_M);
+        addPoint = register("Zippersoft: поставить метку", GLFW.GLFW_KEY_B);
+        showPoints = register("Zippersoft: показать/скрыть метки", GLFW.GLFW_KEY_N);
     }
 
     private static KeyMapping register(String name, int key) {

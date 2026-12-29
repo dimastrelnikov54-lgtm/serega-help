@@ -1,38 +1,73 @@
 package dev.serega;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import org.lwjgl.glfw.GLFW;
 
-public class MapScreen extends Screen {
-    private static final int SIZE = 80;
+/** Большая карта с метками: название, цвет, удаление. */
+public class MapScreen extends ZScreen {
+    private static final int SIZE = 96;
     private static int step = 2;
     private int[] map;
+    private String name = "";
+    private int color;
 
-    public MapScreen() { super(Component.literal("Карта")); }
+    public MapScreen() { super("Карта", 440, 260); }
 
-    @Override
-    public boolean isPauseScreen() { return false; }
-
-    @Override
-    protected void init() {
-        map = WorldMap.scan(minecraft, SIZE, step);
-        button(Config.t("Масштаб 1:", "Zoom 1:") + step, 0, () -> { step = step >= 8 ? 1 : step * 2; rebuildWidgets(); });
-        button(Config.t("Поставить метку", "Add waypoint"), 1, () -> Waypoints.add(minecraft));
-        button(Config.t("Удалить последнюю", "Remove last"), 2, () -> Waypoints.removeLast(minecraft));
-        button(Config.t("Метки вкл/выкл", "Waypoints on/off"), 3, () -> Config.toggle(Config.WAYPOINTS));
-    }
-
-    private void button(String text, int i, Runnable action) {
-        addRenderableWidget(Button.builder(Component.literal(text), b -> action.run())
-                .bounds(8, 30 + i * 24, 110, 20).build());
+    private void zoom() {
+        step = step >= 8 ? 1 : step * 2;
+        map = null;
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.render(g, mouseX, mouseY, delta);
-        int cell = Math.max(1, Math.min((width - 140) / SIZE, (height - 20) / SIZE));
-        WorldMap.draw(g, minecraft, map, SIZE, step, 130, 10, cell);
+    protected void draw(GuiGraphics g) {
+        if (map == null) map = WorldMap.scan(minecraft, SIZE, step);
+        int x = vw / 2 - 210, y = vh / 2 - 120;
+        WorldMap.draw(g, minecraft, map, SIZE, step, x + 5, y + 5, 2);
+        Ui.text(g, "XYZ " + minecraft.player.getBlockX() + " " + minecraft.player.getBlockY() + " " + minecraft.player.getBlockZ(),
+                x + 5, y + 208, Ui.TEXT);
+
+        Ui.panel(g, x + 208, y, 212, 240, 12, Ui.PANEL);
+        Ui.panel(g, x + 216, y + 8, 196, 20, 8, Ui.CARD);
+        Ui.text(g, name.isEmpty() ? Config.t("Название метки...", "Waypoint name...") : name + "_", x + 224, y + 14,
+                name.isEmpty() ? Ui.DIM : Ui.TEXT);
+        for (int i = 0; i < Waypoints.COLORS.length; i++) {
+            int index = i, cx = x + 216 + i * 20;
+            if (i == color) Ui.round(g, cx - 2, y + 32, 18, 18, 9, Ui.TEXT);
+            Ui.round(g, cx, y + 34, 14, 14, 7, Waypoints.COLORS[i]);
+            click(cx, y + 34, 14, 14, () -> color = index);
+        }
+        button(g, Config.t("Поставить", "Add"), x + 340, y + 32, 72, 18,
+                () -> { Waypoints.add(minecraft, name, color); name = ""; });
+
+        var points = Waypoints.here(minecraft);
+        int first = Math.max(0, points.size() - 6);
+        for (int i = first; i < points.size(); i++) {
+            var p = points.get(i);
+            int py = y + 58 + (i - first) * 24;
+            Ui.panel(g, x + 216, py, 196, 21, 8, Ui.CARD);
+            Ui.round(g, x + 222, py + 7, 7, 7, 4, Waypoints.COLORS[p.color() % Waypoints.COLORS.length]);
+            Ui.text(g, p.name() + "  " + p.x() + " " + p.z(), x + 234, py + 7, Ui.TEXT);
+            button(g, "×", x + 392, py + 2, 17, 17, () -> Waypoints.remove(p));
+        }
+        button(g, Config.t("Масштаб 1:", "Zoom 1:") + step, x + 216, y + 210, 96, 22, this::zoom);
+        button(g, Config.t("Метки: ", "Points: ") + (Config.on(Config.WAYPOINTS) ? "on" : "off"),
+                x + 316, y + 210, 96, 22, () -> Config.toggle(Config.WAYPOINTS));
+    }
+
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        if (name.length() < 14) name += new String(Character.toChars(event.codepoint()));
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (event.key() == GLFW.GLFW_KEY_BACKSPACE && !name.isEmpty()) {
+            name = name.substring(0, name.length() - 1);
+            return true;
+        }
+        return super.keyPressed(event);
     }
 }
