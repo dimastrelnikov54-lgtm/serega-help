@@ -5,6 +5,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: sort files
+        run: |
+          J=src/main/java/dev/serega
+          R=src/main/resources
+          A=$R/assets/serega
+          mkdir -p $J/mixin $R/licenses $A/font $A/sounds $A/textures/gui
+          for f in *.java; do
+            [ -e "$f" ] || continue
+            case "$f" in
+              *Mixin.java) mv -f "$f" $J/mixin/ ;;
+              *) mv -f "$f" $J/ ;;
+            esac
+          done
+          move() { if [ -e "$1" ]; then mv -f "$1" "$2"; fi; }
+          move fabric.mod.json $R/
+          move serega.mixins.json $R/
+          move sounds.json $A/
+          move ui.json $A/font/
+          move fira.ttf $A/font/
+          move menu.ogg $A/sounds/
+          move saturation.png $A/textures/gui/
+          move THIRD_PARTY.txt $R/licenses/
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
