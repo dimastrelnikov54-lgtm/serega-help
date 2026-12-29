@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class GuiMixin {
     @Inject(method = "render", at = @At("TAIL"))
     private void serega$hud(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
-        Features.hud(graphics);
+        Features.hud(graphics, delta.getGameTimeDeltaPartialTick(true));
     }
 
     // насыщение жёлтыми контурами прямо на значках еды, как в AppleSkin

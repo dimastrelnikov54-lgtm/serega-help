@@ -34,6 +34,8 @@ public class MenuScreen extends ZScreen {
         add(list, 1, Config.HUD, "Координаты и FPS", "Coordinates and FPS");
         add(list, 1, Config.MAP, "Мини-карта в углу", "Corner minimap");
         add(list, 1, Config.RADAR, "Мобы и игроки", "Mobs and players");
+        add(list, 1, Config.ROTATE, "Поворот за взглядом", "Turns with you");
+        add(list, 1, Config.CASTLE, "Отсчёт у замка 0 0", "Countdown at 0 0");
         add(list, 1, Config.WAYPOINTS, "Свои метки на карте", "Your own waypoints");
         list.add(new Card(1, Config.t("Большая карта", "World map"), Config.t("Метки и масштаб (M)", "Waypoints, zoom (M)"), -1,
                 () -> minecraft.setScreen(new MapScreen())));
@@ -53,6 +55,13 @@ public class MenuScreen extends ZScreen {
         add(list, 2, Config.ARMOR_WARN, "Меньше 10% прочности", "Below 10% durability");
 
         var o = minecraft.options;
+        list.add(new Card(3, Config.t("Буст FPS", "FPS boost"), FpsBoost.active()
+                ? Config.t("вкл - нажми, чтобы вернуть", "on - click to restore") : Config.t("выкл", "off"), -1,
+                () -> FpsBoost.toggle(minecraft)));
+        for (String id : new String[]{"sodium", "lithium", "ferritecore", "entityculling", "immediatelyfast"}) {
+            list.add(new Card(3, id, FabricLoader.getInstance().isModLoaded(id)
+                    ? Config.t("установлен", "installed") : Config.t("нет в папке mods", "not in mods folder"), -1, () -> { }));
+        }
         option(list, "VSync", onOff(o.enableVsync().get()), () -> o.enableVsync().set(!o.enableVsync().get()));
         option(list, Config.t("Тени существ", "Entity shadows"), onOff(o.entityShadows().get()),
                 () -> o.entityShadows().set(!o.entityShadows().get()));
@@ -66,17 +75,6 @@ public class MenuScreen extends ZScreen {
                 () -> o.simulationDistance().set(o.simulationDistance().get() >= 12 ? 5 : o.simulationDistance().get() + 1));
         option(list, Config.t("Прорисовка", "Render distance"), "" + o.renderDistance().get(),
                 () -> o.renderDistance().set(o.renderDistance().get() >= 16 ? 4 : o.renderDistance().get() + 2));
-        int mods = 0;
-        for (String id : new String[]{"sodium", "lithium", "ferritecore", "entityculling", "immediatelyfast"}) {
-            if (FabricLoader.getInstance().isModLoaded(id)) mods++;
-        }
-        option(list, Config.t("Буст FPS", "FPS boost"), Config.t("модов: ", "mods: ") + mods + "/5", () -> {
-            o.enableVsync().set(false);
-            o.framerateLimit().set(260);
-            o.entityShadows().set(false);
-            o.cloudStatus().set(CloudStatus.OFF);
-            o.biomeBlendRadius().set(0);
-        });
         return list;
     }
 

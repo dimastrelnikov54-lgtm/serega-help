@@ -14,10 +14,7 @@ import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.Items;
 
 public class Features {
-    private static final int SIZE = 96;
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-    private static int[] map;
-    private static int ticks;
     private static int tntFuse = -1;
     private static MobEffectInstance night;
     private static long shulkerStart;
@@ -25,7 +22,7 @@ public class Features {
 
     public static void tick(Minecraft mc) {
         if (mc.screen != null && mc.screen.getClass() == TitleScreen.class) mc.setScreen(new LobbyScreen());
-        if (mc.level == null || mc.player == null) { map = null; night = null; return; }
+        if (mc.level == null || mc.player == null) { WorldMap.MINI.reset(); night = null; return; }
 
         while (Keys.menu.consumeClick()) if (mc.screen == null) mc.setScreen(new MenuScreen());
         while (Keys.bigMap.consumeClick()) if (mc.screen == null) mc.setScreen(new MapScreen());
@@ -46,7 +43,8 @@ public class Features {
                     && (tntFuse < 0 || tnt.getFuse() < tntFuse)) tntFuse = tnt.getFuse();
         }
 
-        if (Config.on(Config.MAP) && (map == null || ++ticks % 10 == 0)) map = WorldMap.scan(mc, SIZE, 1);
+        if (Config.on(Config.MAP)) WorldMap.MINI.update(mc, 1, 12);
+        Castle.tick(mc);
     }
 
     // кольца частиц у ног и над головой, только в прямой видимости
@@ -76,20 +74,23 @@ public class Features {
         }
     }
 
-    public static void hud(GuiGraphics g) {
+    public static void hud(GuiGraphics g, float partial) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
         int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
 
+        WorldMarks.draw(g, mc, partial);
         int textY = 6;
-        if (Config.on(Config.MAP) && map != null) {
-            WorldMap.draw(g, mc, map, SIZE, 1, 9, 9, 1);
-            textY = 112;
-        }
+        boolean map = Config.on(Config.MAP);
+        if (map) textY = WorldMap.drawMini(g, mc, partial);
         if (Config.on(Config.HUD)) {
-            Ui.chip(g, "XYZ " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ(), 4, textY, Ui.TEXT);
-            Ui.chip(g, "Zippersoft  |  FPS " + mc.getFps(), 4, textY + 18, Ui.DIM);
+            if (!map) {
+                Ui.chip(g, "XYZ " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ(), 4, textY, Ui.TEXT);
+                textY += 18;
+            }
+            Ui.chip(g, "Zippersoft  |  FPS " + mc.getFps(), 4, textY, Ui.DIM);
         }
+        Castle.draw(g, w);
         if (Config.on(Config.CALC)) {
             String calc = "K: = " + CalcScreen.result;
             Ui.chip(g, calc, w - Ui.width(calc) - 16, 4, Ui.TEXT);
